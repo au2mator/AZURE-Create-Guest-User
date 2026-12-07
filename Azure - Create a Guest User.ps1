@@ -7,6 +7,7 @@
 # v 1.0 Initial Release
 # v 2.0 Migrated to Code Template V 2.0 (au2mator Hook, a2m_ variables, KeyVault/Stored/Other authentication,
 #       multi language mails via Graph API or SMTP, log levels)
+# v 2.1 Bugfixes: Teams $select/bot user fixed, invitation response kept out of the return
 #
 # Init Release: 23.02.2022
 # Last Update: 07.12.2026
@@ -1087,7 +1088,8 @@ Function Send-TeamsCard ($ServiceName, $Recipient, $RequestID, $RequestStatus, $
     if ($ToChannel) {
         Write-au2matorLog -Type INFO -Text "Send Card to Channel"
         #Get ID for the Team
-        $URLgetteamid = "https://graph.microsoft.com/v1.0/groups?$select=id,resourceProvisioningOptions"
+        # Fix v2.1: $select was expanded as an (empty) variable inside the double quoted URL, escaped it and added displayName (used by the Team filter below)
+        $URLgetteamid = "https://graph.microsoft.com/v1.0/groups?`$select=id,resourceProvisioningOptions,displayName"
         $TeamID = ((Invoke-RestMethod -Method GET -Uri $URLgetteamid  -Headers $headers).value | Where-Object -property displayName -value $TeamName -eq).id
 
 
@@ -1103,7 +1105,8 @@ Function Send-TeamsCard ($ServiceName, $Recipient, $RequestID, $RequestStatus, $
 
     if ($ToUser) {
         Write-au2matorLog -Type INFO -Text "Send Card to User"
-        $GetBotUserURL = "https://graph.microsoft.com/v1.0/users/$User"
+        # Fix v2.1: $User was never set for the Teams bot user, use $TEAMS_User (Teams credential)
+        $GetBotUserURL = "https://graph.microsoft.com/v1.0/users/$TEAMS_User"
 
         $BotUserID = (Invoke-RestMethod -Uri $GetBotUserURL -Method GET  -Headers $headers).id
  
@@ -1257,7 +1260,8 @@ try {
 "@
 
 
-        Invoke-RestMethod -Method $Method -Uri $URL -Body $bodyNewVMexistingNetwork -Headers $headers
+        # Fix v2.1: the invitation object (incl. redeem URL) was written to the output stream and became part of the au2mator return
+        $null = Invoke-RestMethod -Method $Method -Uri $URL -Body $bodyNewVMexistingNetwork -Headers $headers
 
         # v 2.0: success result added (the original service did not set a result/status on success)
         Write-au2matorLog -Type INFO -Text "Guest User invited"
